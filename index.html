@@ -87,7 +87,7 @@ function mk(id,label,opts){const el=$(id);el.innerHTML='<button type="button" cl
   pn.onclick=e=>e.stopPropagation();
   el.querySelectorAll('input').forEach(c=>c.onchange=()=>{upd();mode='list';render()});
   el.querySelector('.msc').onclick=()=>{el.querySelectorAll('input').forEach(c=>c.checked=false);upd();mode='list';render()};
-  el.querySelector('.msd').onclick=()=>closeMS();upd();}
+  el.querySelector('.msd').onclick=()=>closeMS();MS[id].upd=upd;upd();}
 function sel(id){return [...document.querySelectorAll('#'+id+' input:checked')].map(c=>c.value)}
 function closeMS(){document.querySelectorAll('.ms.open').forEach(e=>e.classList.remove('open'))}
 document.addEventListener('click',closeMS);
@@ -131,7 +131,7 @@ function card(d,i,quiz){
 }
 function filterBadge(){let n=sel('topic').length?1:0;['grp','st','src','prog'].forEach(i=>{if(sel(i).length)n++});if(+$('freq').value>1)n++;
   $('tg').textContent='Bộ lọc'+(n?' ('+n+')':'')+(document.querySelector('.bar').classList.contains('open')?' ▴':' ▾')}
-function render(){filterBadge();
+function render(){saveState();filterBadge();
   if(mode=='quiz'){
     const done=quizSet.filter(d=>picked[d.id]).length;let right=0,graded=0;
     quizSet.forEach(d=>{if(picked[d.id]&&eff(d)){graded++;if(picked[d.id]==eff(d))right++}});
@@ -172,5 +172,22 @@ $('clredit').onclick=()=>{const n=Object.keys(edits).length;if(!n){alert('Bạn 
 $('redoall').onclick=()=>{clearAll();render();window.scrollTo(0,0)};
 $('resetknown').onclick=()=>{const n=Object.keys(known).length;if(!n){alert('Chưa có câu nào được đánh dấu đã thuộc.');return}
   if(confirm('Đặt lại '+n+' câu đã thuộc về chưa thuộc? Thao tác này không hoàn tác được.')){known={};LS.set('cccn_known',known);render()}};
+const SKEY='cccn_state';let _sv=0;
+function saveState(){try{const f={};['topic','grp','st','src','prog'].forEach(i=>f[i]=sel(i));
+  const shown=Object.keys(document.body.dataset).filter(k=>k.indexOf('show')==0).map(k=>k.slice(4));
+  localStorage.setItem(SKEY,JSON.stringify({mode,quiz:quizSet.map(d=>d.id),picked,shown,f,freq:$('freq').value,q:$('s').value,shuf,y:window.scrollY}))}catch(e){}}
+function restoreState(){let s=null;try{s=JSON.parse(localStorage.getItem(SKEY)||'null')}catch(e){}
+  if(!s)return 0;
+  try{Object.keys(s.f||{}).forEach(i=>{document.querySelectorAll('#'+i+' input').forEach(c=>{c.checked=(s.f[i]||[]).includes(c.value)});if(MS[i]&&MS[i].upd)MS[i].upd()});
+    if(s.freq)$('freq').value=s.freq; $('s').value=s.q||'';
+    shuf=s.shuf||null;shufUI();picked=s.picked||{};(s.shown||[]).forEach(k=>document.body.dataset['show'+k]='1');
+    if(s.mode=='quiz'&&s.quiz&&s.quiz.length){const m={};D.forEach(d=>m[d.id]=d);quizSet=s.quiz.map(i=>m[i]).filter(Boolean);if(quizSet.length)mode='quiz'}
+  }catch(e){return 0}
+  return s.y||0}
+window.addEventListener('scroll',()=>{const n=Date.now();if(n-_sv>600){_sv=n;saveState()}},{passive:true});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='hidden')saveState()});
+window.addEventListener('pagehide',saveState);
+const _y=restoreState();
 render();
+if(_y)setTimeout(()=>window.scrollTo(0,_y),60);
 </script></body></html>
